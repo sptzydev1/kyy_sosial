@@ -1,0 +1,64 @@
+format_version: "11"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+
+project_type: flutter
+
+app:
+  envs:
+    - FLUTTER_VERSION: "3.24.0"
+    - PROJECT_DIR: "."
+
+workflows:
+  primary:
+    steps:
+      - git-clone@8: {}
+      - flutter-installer@0:
+          inputs:
+            - version: $FLUTTER_VERSION
+      - script@1:
+          title: Verify Flutter root & Gradle wrapper
+          inputs:
+            - content: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                cd "$PROJECT_DIR"
+                test -f pubspec.yaml
+                chmod +x android/gradlew
+      - flutter-analyze@0:
+          inputs:
+            - project_location: $PROJECT_DIR
+      - flutter-test@0:
+          inputs:
+            - project_location: $PROJECT_DIR
+      - flutter-build@0:
+          inputs:
+            - project_location: $PROJECT_DIR
+            - platform: android
+            - android_additional_params: "--release"
+      - deploy-to-bitrise-io@2: {}
+
+  ios_build:
+    steps:
+      - git-clone@8: {}
+      - flutter-installer@0:
+          inputs:
+            - version: $FLUTTER_VERSION
+      - flutter-analyze@0:
+          inputs:
+            - project_location: $PROJECT_DIR
+      - flutter-build@0:
+          inputs:
+            - project_location: $PROJECT_DIR
+            - platform: ios
+            - ios_additional_params: "--release --no-codesign"
+      - script@1:
+          title: Zip Runner.app
+          inputs:
+            - content: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                cd "$PROJECT_DIR/build/ios/iphoneos"
+                zip -r ../../../kyy-sosial-ios-unsigned.zip Runner.app
+      - deploy-to-bitrise-io@2:
+          inputs:
+            - deploy_path: $PROJECT_DIR/kyy-sosial-ios-unsigned.zip
