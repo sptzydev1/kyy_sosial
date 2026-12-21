@@ -16,12 +16,14 @@ typedef SignalingCallback = Future<void> Function(LanEnvelope envelope);
 
 class SocketLanTransport implements WifiLanTransport {
   final NativeServiceBrowserBridge? _nsdBridge;
+  final String localDeviceId;
   final String localDeviceName;
   final int localPort;
 
   final StreamController<LanTransportEvent> _events =
       StreamController<LanTransportEvent>.broadcast();
 
+  final Set<String> _localIps = <String>{};
   LanTransportState _state = LanTransportState.idle;
   LocalPeer? _connectedPeer;
   List<LocalPeer> _peers = const [];
@@ -33,6 +35,7 @@ class SocketLanTransport implements WifiLanTransport {
 
   SocketLanTransport({
     NativeServiceBrowserBridge? nsdBridge,
+    required this.localDeviceId,
     this.localDeviceName = 'KYY-Device',
     this.localPort = 45454,
   }) : _nsdBridge = nsdBridge;
@@ -49,12 +52,30 @@ class SocketLanTransport implements WifiLanTransport {
   @override
   Stream<LanTransportEvent> get events => _events.stream;
 
+  Future<void> _refreshLocalIps() async {
+    _localIps.clear();
+    final interfaces =
+        await NetworkInterface.list(type: InternetAddressType.IPv4);
+    for (final iface in interfaces) {
+      for (final addr in iface.addresses) {
+        if (!addr.isLoopback) _localIps.add(addr.address);
+      }
+    }
+  }
+
+  bool _isSelfPeer(LocalPeer peer) {
+    if (peer.id == localDeviceId) return true;
+    if (peer.hostIp.isNotEmpty && _localIps.contains(peer.hostIp)) return true;
+    return false;
+  }
+
   @override
   Future<void> startDiscovery({
     required String serviceType,
     required int port,
   }) async {
     _state = LanTransportState.scanning;
+    await _refreshLocalIps();
     try {
       _serverSocket ??= await ServerSocket.bind(
         InternetAddress.anyIPv4,
@@ -65,7 +86,7 @@ class SocketLanTransport implements WifiLanTransport {
 
       if (_nsdBridge != null) {
         _nsdSub ??= _nsdBridge.peersStream.listen((peers) {
-          _peers = peers;
+          _peers = peers.where((p) => !_isSelfPeer(p)).toList();
           _events.add(LanPeersUpdated(_peers));
         });
         await _nsdBridge.startBrowse(serviceType: serviceType, port: port);
@@ -105,11 +126,16 @@ class SocketLanTransport implements WifiLanTransport {
   ) async {
     switch (env.type) {
       case LanMessageType.connectRequest:
+        final fromId = env.payload['deviceId'] as String?;
+        if (fromId == localDeviceId || _localIps.contains(remoteIp)) {
+          await socket.close();
+          return;
+        }
         final peerName = (env.payload['name'] as String?) ?? 'Peer-$remoteIp';
         final port = (env.payload['port'] as int?) ?? localPort;
         final reqId = (env.payload['requestId'] as String?) ?? 'req-$remoteIp';
         final peer = LocalPeer(
-          id: 'lan-$remoteIp',
+          id: fromId ?? 'lan-$remoteIp',
           name: peerName,
           hostIp: remoteIp,
           port: port,
@@ -129,7 +155,7 @@ class SocketLanTransport implements WifiLanTransport {
         final existing = _peers.where((p) => p.hostIp == remoteIp).firstOrNull;
         final peer = (existing ??
                 LocalPeer(
-                  id: 'lan-$remoteIp',
+                  id: (env.payload['deviceId'] as String?) ?? 'lan-$remoteIp',
                   name: (env.payload['name'] as String?) ?? 'Peer-$remoteIp',
                   hostIp: remoteIp,
                   port: localPort,
@@ -140,13 +166,16 @@ class SocketLanTransport implements WifiLanTransport {
         _connectedPeer = peer;
         _state = LanTransportState.connected;
         _peers = _peers
-            .map((p) => p.hostIp == remoteIp ? peer : p.copyWith(state: PeerRequestState.idle))
+            .map((p) => p.hostIp == remoteIp
+                ? peer
+                : p.copyWith(state: PeerRequestState.idle))
             .toList();
         _events.add(LanPeersUpdated(_peers));
         _events.add(LanConnectionChanged(_connectedPeer));
 
       case LanMessageType.connectDecline:
         await socket.close();
+        _activeSocket = null;
         _peers = _peers
             .map((p) => p.hostIp == remoteIp
                 ? p.copyWith(state: PeerRequestState.idle)
@@ -188,10 +217,14 @@ class SocketLanTransport implements WifiLanTransport {
 
   @override
   Future<void> connectToPeer(String peerId) async {
+    await _refreshLocalIps();
     final peer = _peers.where((p) => p.id == peerId).firstOrNull;
-    if (peer == null || peer.hostIp.isEmpty) {
+    if (peer == null || peer.hostIp.isEmpty || _isSelfPeer(peer)) {
       _events.add(
-        const LanTransportError('HOST_NOT_RESOLVED', 'IP peer belum tersedia'),
+        const LanTransportError(
+          'INVALID_PEER',
+          'Peer tidak valid atau merupakan perangkat sendiri',
+        ),
       );
       return;
     }
@@ -214,6 +247,7 @@ class SocketLanTransport implements WifiLanTransport {
           type: LanMessageType.connectRequest,
           payload: {
             'requestId': 'req-${DateTime.now().millisecondsSinceEpoch}',
+            'deviceId': localDeviceId,
             'name': localDeviceName,
             'port': localPort,
           },
@@ -232,7 +266,7 @@ class SocketLanTransport implements WifiLanTransport {
     await sendEnvelope(
       LanEnvelope(
         type: LanMessageType.connectAccept,
-        payload: {'name': localDeviceName},
+        payload: {'deviceId': localDeviceId, 'name': localDeviceName},
       ),
     );
     _connectedPeer = peer.copyWith(state: PeerRequestState.connected);
@@ -261,7 +295,9 @@ class SocketLanTransport implements WifiLanTransport {
 
   @override
   Future<void> disconnect({String? reason}) async {
-    await sendEnvelope(const LanEnvelope(type: LanMessageType.disconnect, payload: {}));
+    await sendEnvelope(
+      const LanEnvelope(type: LanMessageType.disconnect, payload: {}),
+    );
     await _activeSocket?.close();
     _activeSocket = null;
     final prev = _connectedPeer;
