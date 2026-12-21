@@ -15,7 +15,7 @@ class WebRtcLanCallAdapter implements LanCallAdapter {
   MediaStream? _localStream;
   CallSession? _current;
   Timer? _callTimer;
-  final List<RTCIceCandidate> _pendingCandidates = [];
+  final List<RTCIceCandidate> _pendingCandidates = <RTCIceCandidate>[];
   bool _remoteDescriptionSet = false;
 
   WebRtcLanCallAdapter(this._transport) {
