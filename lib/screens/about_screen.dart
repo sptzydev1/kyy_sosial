@@ -13,19 +13,19 @@ class AboutScreen extends StatelessWidget {
           ListTile(
             leading: Icon(Icons.wifi_tethering),
             title: Text('KYY-SOSIAL'),
-            subtitle: Text('Offline LAN Messenger (Android & iOS)'),
+            subtitle: Text('Offline LAN Messenger (LocalSend P2P)'),
           ),
           Divider(),
           ListTile(
-            title: Text('Koneksi'),
+            title: Text('Penemuan Perangkat'),
             subtitle: Text(
-              'Wi-Fi LAN yang sama, saling deteksi antar-perangkat aktif, tanpa internet.',
+              'UDP Multicast (53317), broadcast subnet, dan fallback scan IP lokal.',
             ),
           ),
           ListTile(
-            title: Text('Izin & Fitur'),
+            title: Text('Handshake & Pesan'),
             subtitle: Text(
-              'Notifikasi masuk, pengiriman/penerimaan file & media (tanpa preview visual), voice/video LAN.',
+              'REST API lokal (53318) dengan konfirmasi terima/tolak & proteksi PIN opsional.',
             ),
           ),
           ListTile(
