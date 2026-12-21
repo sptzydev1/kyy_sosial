@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kyy_sosial/models/peer_models.dart';
+import 'package:kyy_sosial/screens/about_screen.dart';
 import 'package:kyy_sosial/screens/obrolan_screen.dart';
 import 'package:kyy_sosial/screens/profile_screen.dart';
 import 'package:kyy_sosial/screens/scan_screen.dart';
@@ -24,6 +25,8 @@ class KyySosialApp extends StatelessWidget {
   final MediaPickerAdapter? mediaPicker;
   final VoiceRecorderAdapter? recorder;
   final LanCallAdapter? callAdapter;
+  final NotificationBridge? notifications;
+  final PermissionBridge? permissions;
 
   const KyySosialApp({
     super.key,
@@ -33,6 +36,8 @@ class KyySosialApp extends StatelessWidget {
     this.mediaPicker,
     this.recorder,
     this.callAdapter,
+    this.notifications,
+    this.permissions,
   });
 
   @override
@@ -44,6 +49,8 @@ class KyySosialApp extends StatelessWidget {
       mediaPicker: mediaPicker ?? StubMediaPicker(),
       recorder: recorder ?? StubVoiceRecorder(),
       callAdapter: callAdapter ?? StubLanCallAdapter(),
+      notifications: notifications,
+      permissions: permissions,
     );
 
     return MaterialApp(
@@ -68,6 +75,8 @@ class KyyShell extends StatefulWidget {
   final MediaPickerAdapter mediaPicker;
   final VoiceRecorderAdapter recorder;
   final LanCallAdapter callAdapter;
+  final NotificationBridge? notifications;
+  final PermissionBridge? permissions;
 
   const KyyShell({
     super.key,
@@ -76,6 +85,8 @@ class KyyShell extends StatefulWidget {
     required this.mediaPicker,
     required this.recorder,
     required this.callAdapter,
+    this.notifications,
+    this.permissions,
   });
 
   @override
@@ -100,7 +111,12 @@ class _KyyShellState extends State<KyyShell> {
   @override
   void initState() {
     super.initState();
-    _controller = WifiLanController(widget.transport, storage: widget.storage);
+    _controller = WifiLanController(
+      widget.transport,
+      storage: widget.storage,
+      notifications: widget.notifications,
+      permissions: widget.permissions,
+    );
     unawaited(_hydrateAll());
     _eventSub = widget.transport.events.listen(_handleEvent);
     _callLogSub = widget.callAdapter.callStream.listen(_handleCallLog);
@@ -190,10 +206,7 @@ class _KyyShellState extends State<KyyShell> {
       builder: (ctx) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            'Riwayat Panggilan',
-            style: Theme.of(ctx).textTheme.titleMedium,
-          ),
+          Text('Riwayat Panggilan', style: Theme.of(ctx).textTheme.titleMedium),
           const SizedBox(height: 8),
           if (_callLogs.isEmpty)
             const Padding(
@@ -265,6 +278,13 @@ class _KyyShellState extends State<KyyShell> {
                 tooltip: 'Riwayat Panggilan',
                 onPressed: _showCallLogs,
                 icon: const Icon(Icons.history),
+              ),
+              IconButton(
+                tooltip: 'Tentang Aplikasi',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+                ),
+                icon: const Icon(Icons.info_outline),
               ),
               IconButton(
                 tooltip: 'Logout Sesi',
