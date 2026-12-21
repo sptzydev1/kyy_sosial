@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:kyy_sosial/models/peer_models.dart';
 import 'package:kyy_sosial/services/local_storage.dart';
+import 'package:kyy_sosial/services/media_and_call_bridge.dart';
 import 'package:kyy_sosial/services/wifi_lan_transport.dart';
 
 class WifiLanController extends ChangeNotifier {
   final WifiLanTransport _transport;
   final LocalStorage? _storage;
+  final NotificationBridge? _notifications;
+  final PermissionBridge? _permissions;
   StreamSubscription<LanTransportEvent>? _sub;
 
   bool _isScanning = false;
@@ -16,8 +19,14 @@ class WifiLanController extends ChangeNotifier {
   List<ChatMessage> _messages = [];
   String? _lastError;
 
-  WifiLanController(this._transport, {LocalStorage? storage})
-      : _storage = storage {
+  WifiLanController(
+    this._transport, {
+    LocalStorage? storage,
+    NotificationBridge? notifications,
+    PermissionBridge? permissions,
+  })  : _storage = storage,
+        _notifications = notifications,
+        _permissions = permissions {
     _peers = _transport.discoveredPeers;
     _connectedPeer = _transport.connectedPeer;
     _sub = _transport.events.listen(_onEvent);
@@ -41,8 +50,13 @@ class WifiLanController extends ChangeNotifier {
     switch (event) {
       case LanPeersUpdated(:final peers):
         _peers = peers;
-      case ConnectionRequestReceived():
-        break;
+      case ConnectionRequestReceived(:final request):
+        unawaited(
+          _notifications?.showIncomingRequest(
+            peerName: request.peer.name,
+            hostIp: request.peer.hostIp,
+          ),
+        );
       case LanConnectionChanged(:final peer, :final reason):
         _connectedPeer = peer;
         if (peer != null) {
@@ -69,6 +83,12 @@ class WifiLanController extends ChangeNotifier {
       case LanMessageReceived(:final message):
         _messages.add(message);
         unawaited(_storage?.saveMessages(_messages));
+        unawaited(
+          _notifications?.showIncomingMessage(
+            sender: message.sender,
+            preview: message.attachmentName ?? message.text,
+          ),
+        );
       case LanTransportError(:final code, :final message):
         _lastError = '$code: $message';
     }
@@ -80,6 +100,7 @@ class WifiLanController extends ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
+      await _permissions?.requestLanPermissions();
       await _transport.startDiscovery(
         serviceType: '_kyysosial._tcp.',
         port: 45454,
@@ -101,7 +122,11 @@ class WifiLanController extends ChangeNotifier {
 
   Future<void> disconnect() => _transport.disconnect(reason: 'Diputus pengguna');
 
-  Future<void> sendMessage(String text, {String? attachmentName}) async {
+  Future<void> sendMessage(
+    String text, {
+    String? attachmentName,
+    MessageKind kind = MessageKind.text,
+  }) async {
     final peer = _connectedPeer;
     final trimmed = text.trim();
     if (peer == null || (trimmed.isEmpty && attachmentName == null)) return;
@@ -110,8 +135,9 @@ class WifiLanController extends ChangeNotifier {
       ChatMessage(
         id: 'msg-${_messages.length + 1}',
         sender: 'Saya',
-        text: trimmed.isEmpty ? 'Mengirim berkas' : trimmed,
+        text: trimmed.isEmpty ? (attachmentName ?? 'Mengirim berkas') : trimmed,
         attachmentName: attachmentName,
+        kind: kind,
         isOutgoing: true,
       ),
     );
