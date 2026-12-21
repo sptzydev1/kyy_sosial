@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kyy_sosial/models/peer_models.dart';
 import 'package:kyy_sosial/screens/about_screen.dart';
@@ -10,6 +11,7 @@ import 'package:kyy_sosial/screens/splash_screen.dart';
 import 'package:kyy_sosial/services/color_compat.dart';
 import 'package:kyy_sosial/services/dev_stubs.dart';
 import 'package:kyy_sosial/services/local_storage.dart';
+import 'package:kyy_sosial/services/localsend_lan_transport.dart';
 import 'package:kyy_sosial/services/media_and_call_bridge.dart';
 import 'package:kyy_sosial/services/wifi_lan_controller.dart';
 import 'package:kyy_sosial/services/wifi_lan_transport.dart';
@@ -43,8 +45,11 @@ class KyySosialApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF111315);
+    final resolvedTransport = transport ??
+        (kIsWeb ? StubWifiLanTransport() : LocalSendLanTransport());
+
     final shell = KyyShell(
-      transport: transport ?? StubWifiLanTransport(),
+      transport: resolvedTransport,
       storage: storage ?? InMemoryLocalStorage(),
       mediaPicker: mediaPicker ?? StubMediaPicker(),
       recorder: recorder ?? StubVoiceRecorder(),
@@ -116,6 +121,8 @@ class _KyyShellState extends State<KyyShell> {
       storage: widget.storage,
       notifications: widget.notifications,
       permissions: widget.permissions,
+      deviceId: _profile.handle,
+      deviceName: _profile.displayName,
     );
     unawaited(_hydrateAll());
     _eventSub = widget.transport.events.listen(_handleEvent);
@@ -127,7 +134,13 @@ class _KyyShellState extends State<KyyShell> {
     final savedLogs = await widget.storage.loadCallLogs();
     if (!mounted) return;
     setState(() {
-      if (savedProfile != null) _profile = savedProfile;
+      if (savedProfile != null) {
+        _profile = savedProfile;
+        _controller.updateLocalIdentity(
+          deviceId: _profile.handle,
+          deviceName: _profile.displayName,
+        );
+      }
       _callLogs = savedLogs;
     });
   }
@@ -260,7 +273,13 @@ class _KyyShellState extends State<KyyShell> {
             onSave: (updated) async {
               await widget.storage.saveProfile(updated);
               if (!mounted) return;
-              setState(() => _profile = updated);
+              setState(() {
+                _profile = updated;
+                _controller.updateLocalIdentity(
+                  deviceId: _profile.handle,
+                  deviceName: _profile.displayName,
+                );
+              });
             },
           ),
         ];
