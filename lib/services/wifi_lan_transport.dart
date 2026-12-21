@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:kyy_sosial/models/peer_models.dart';
 
-enum LanTransportState { idle, scanning, connected, error }
+enum LanTransportState { idle, scanning, connected }
 
 sealed class LanTransportEvent {
   const LanTransportEvent();
@@ -39,7 +41,13 @@ abstract interface class WifiLanTransport {
   List<LocalPeer> get discoveredPeers;
   Stream<LanTransportEvent> get events;
 
-  Future<void> startDiscovery({required String serviceType, required int port});
+  Future<void> startDiscovery({
+    required String serviceType,
+    required int port,
+    String? deviceId,
+    String? deviceName,
+  });
+
   Future<void> stopDiscovery();
   Future<void> connectToPeer(String peerId);
   Future<void> acceptIncomingRequest(String peerId);
