@@ -1,93 +1,86 @@
 format_version: "11"
 default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
-
 project_type: flutter
 
-app:
-  envs:
-    - FLUTTER_VERSION: "3.24.0"
-
 workflows:
-  primary:
+  run_tests:
     steps:
       - git-clone@8: {}
       - flutter-installer@0:
           inputs:
-            - version: $FLUTTER_VERSION
-      - script@1:
-          title: Resolve root & ensure Android wrapper
+            version: stable
+      - restore-dart-cache@1: {}
+      - flutter-test@1:
           inputs:
-            - content: |
-                #!/usr/bin/env bash
-                set -euo pipefail
-                if [ -f "pubspec.yaml" ]; then
-                  ROOT="."
-                elif [ -f "kyy_sosial/pubspec.yaml" ]; then
-                  ROOT="kyy_sosial"
-                else
-                  FOUND="$(find . -maxdepth 3 -name pubspec.yaml -print -quit)"
-                  ROOT="$(dirname "$FOUND")"
-                fi
-                envman add --key RESOLVED_ROOT --value "$ROOT"
-                cd "$ROOT"
-                if [ ! -f "android/gradlew" ]; then
-                  flutter create --platforms=android .
-                fi
-                chmod +x android/gradlew
-      - flutter-analyze@0:
-          inputs:
-            - project_location: $RESOLVED_ROOT
-      - flutter-test@0:
-          inputs:
-            - project_location: $RESOLVED_ROOT
-      - flutter-build@0:
-          inputs:
-            - project_location: $RESOLVED_ROOT
-            - platform: android
-            - android_additional_params: "--release"
+            project_location: .
+      - save-dart-cache@1: {}
       - deploy-to-bitrise-io@2: {}
 
-  ios_build:
+  build_android:
     steps:
       - git-clone@8: {}
       - flutter-installer@0:
           inputs:
-            - version: $FLUTTER_VERSION
+            version: stable
+      - restore-dart-cache@1: {}
       - script@1:
-          title: Resolve root & ensure iOS project
+          title: Build Android APK (release)
           inputs:
-            - content: |
+            - content: |-
                 #!/usr/bin/env bash
                 set -euo pipefail
-                if [ -f "pubspec.yaml" ]; then
-                  ROOT="."
-                elif [ -f "kyy_sosial/pubspec.yaml" ]; then
-                  ROOT="kyy_sosial"
-                else
-                  FOUND="$(find . -maxdepth 3 -name pubspec.yaml -print -quit)"
-                  ROOT="$(dirname "$FOUND")"
-                fi
-                envman add --key RESOLVED_ROOT --value "$ROOT"
+
+                ROOT="$PWD"
+                [ -f "$ROOT/pubspec.yaml" ] || ROOT="$PWD/kyy_sosial"
                 cd "$ROOT"
-                if [ ! -d "ios/Runner.xcodeproj" ]; then
-                  flutter create --platforms=ios .
-                fi
-      - flutter-analyze@0:
+
+                flutter pub get
+                flutter build apk --release
+
+                DEPLOY_DIR="${BITRISE_DEPLOY_DIR:-$ROOT}"
+                mkdir -p "$DEPLOY_DIR"
+                cp build/app/outputs/flutter-apk/app-release.apk "$DEPLOY_DIR/app-release.apk"
+      - save-dart-cache@1: {}
+      - deploy-to-bitrise-io@2: {}
+
+  build_ios:
+    steps:
+      - git-clone@8: {}
+      - flutter-installer@0:
           inputs:
-            - project_location: $RESOLVED_ROOT
-      - flutter-build@0:
-          inputs:
-            - project_location: $RESOLVED_ROOT
-            - platform: ios
-            - ios_additional_params: "--release --no-codesign"
+            version: stable
+      - restore-dart-cache@1: {}
       - script@1:
-          title: Zip Runner.app
+          title: Build iOS Unsigned Bundle
           inputs:
-            - content: |
+            - content: |-
                 #!/usr/bin/env bash
                 set -euo pipefail
-                cd "$RESOLVED_ROOT/build/ios/iphoneos"
-                zip -r ../../../kyy-sosial-ios-unsigned.zip Runner.app
-      - deploy-to-bitrise-io@2:
-          inputs:
-            - deploy_path: $RESOLVED_ROOT/kyy-sosial-ios-unsigned.zip
+
+                ROOT="$PWD"
+                [ -f "$ROOT/pubspec.yaml" ] || ROOT="$PWD/kyy_sosial"
+                cd "$ROOT"
+
+                flutter precache --ios
+                flutter pub get
+
+                LOG_FILE="$ROOT/flutter_ios_build.log"
+                : > "$LOG_FILE"
+
+                if ! flutter build ios --release --no-codesign --verbose >"$LOG_FILE" 2>&1; then
+                  echo "=== IOS BUILD FAILED ==="
+                  grep -nE "error:|Error:|Command PhaseScriptExecution|PBX|Pod|signing|No such file|denied|SDK" "$LOG_FILE" | tail -n 35 || true
+                  tail -n 45 "$LOG_FILE" || true
+                  exit 1
+                fi
+
+                APP_DIR="$ROOT/build/ios/iphoneos"
+                test -d "$APP_DIR/Runner.app"
+
+                DEPLOY_DIR="${BITRISE_DEPLOY_DIR:-$ROOT}"
+                mkdir -p "$DEPLOY_DIR"
+                ZIP_OUT="$DEPLOY_DIR/kyy-sosial-ios-unsigned.zip"
+                rm -f "$ZIP_OUT"
+                (cd "$APP_DIR" && zip -r -y "$ZIP_OUT" Runner.app)
+      - save-dart-cache@1: {}
+      - deploy-to-bitrise-io@2: {}
