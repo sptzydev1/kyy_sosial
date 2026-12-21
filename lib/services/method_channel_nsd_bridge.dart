@@ -23,6 +23,8 @@ class MethodChannelNativeServiceBrowserBridge
   Future<void> startBrowse({
     required String serviceType,
     required int port,
+    String deviceId = '',
+    String deviceName = 'KYY-Device',
   }) async {
     _nativeSub ??= _eventChannel.receiveBroadcastStream().listen(
       (dynamic event) {
@@ -50,16 +52,18 @@ class MethodChannelNativeServiceBrowserBridge
       },
     );
 
-    await _methodChannel.invokeMethod<void>('startBrowse', {
+    await _methodChannel.invokeMethod<void>('startDiscoveryAndAdvertise', {
       'serviceType': serviceType,
       'port': port,
+      'deviceId': deviceId,
+      'deviceName': deviceName,
     });
   }
 
   @override
   Future<void> stopBrowse() async {
     try {
-      await _methodChannel.invokeMethod<void>('stopBrowse');
+      await _methodChannel.invokeMethod<void>('stopDiscoveryAndAdvertise');
     } finally {
       await _nativeSub?.cancel();
       _nativeSub = null;
