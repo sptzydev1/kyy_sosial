@@ -6,6 +6,7 @@ import 'package:kyy_sosial/screens/obrolan_screen.dart';
 import 'package:kyy_sosial/screens/profile_screen.dart';
 import 'package:kyy_sosial/screens/scan_screen.dart';
 import 'package:kyy_sosial/screens/splash_screen.dart';
+import 'package:kyy_sosial/services/color_compat.dart';
 import 'package:kyy_sosial/services/dev_stubs.dart';
 import 'package:kyy_sosial/services/local_storage.dart';
 import 'package:kyy_sosial/services/media_and_call_bridge.dart';
@@ -36,7 +37,7 @@ class KyySosialApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final seed = const Color(0xFF111315);
+    const seed = Color(0xFF111315);
     final shell = KyyShell(
       transport: transport ?? StubWifiLanTransport(),
       storage: storage ?? InMemoryLocalStorage(),
@@ -189,8 +190,10 @@ class _KyyShellState extends State<KyyShell> {
       builder: (ctx) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Riwayat Panggilan',
-              style: Theme.of(ctx).textTheme.titleMedium),
+          Text(
+            'Riwayat Panggilan',
+            style: Theme.of(ctx).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           if (_callLogs.isEmpty)
             const Padding(
@@ -199,11 +202,15 @@ class _KyyShellState extends State<KyyShell> {
             ),
           for (final log in _callLogs)
             ListTile(
-              leading: Icon(log.kind == CallKind.video
-                  ? Icons.videocam_outlined
-                  : Icons.call_outlined),
+              leading: Icon(
+                log.kind == CallKind.video
+                    ? Icons.videocam_outlined
+                    : Icons.call_outlined,
+              ),
               title: Text(log.peer.name),
-              subtitle: Text('${log.direction.name} • ${log.duration.inSeconds} dtk'),
+              subtitle: Text(
+                '${log.direction.name} • ${log.duration.inSeconds} dtk',
+              ),
             ),
         ],
       ),
@@ -245,10 +252,10 @@ class _KyyShellState extends State<KyyShell> {
           ),
         ];
 
-        final badgeColor = Theme.of(context)
-            .colorScheme
-            .primary
-            .withValues(alpha: 0.12);
+        final badgeColor = withAlphaFraction(
+          Theme.of(context).colorScheme.primary,
+          0.12,
+        );
 
         return Scaffold(
           appBar: AppBar(
