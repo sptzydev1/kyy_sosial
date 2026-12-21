@@ -120,7 +120,8 @@ class WifiLanController extends ChangeNotifier {
   Future<void> declineRequest(String peerId) =>
       _transport.declineIncomingRequest(peerId);
 
-  Future<void> disconnect() => _transport.disconnect(reason: 'Diputus pengguna');
+  Future<void> disconnect() =>
+      _transport.disconnect(reason: 'Diputus pengguna');
 
   Future<void> sendMessage(
     String text, {
