@@ -29,7 +29,7 @@ class InMemoryLocalStorage implements LocalStorage {
 
   @override
   Future<void> saveMessages(List<ChatMessage> messages) async {
-    _messages = List.unmodifiable(messages);
+    _messages = List<ChatMessage>.from(messages);
   }
 
   @override
@@ -37,6 +37,6 @@ class InMemoryLocalStorage implements LocalStorage {
 
   @override
   Future<void> saveCallLogs(List<CallLogEntry> logs) async {
-    _callLogs = List.unmodifiable(logs);
+    _callLogs = List<CallLogEntry>.from(logs);
   }
 }
