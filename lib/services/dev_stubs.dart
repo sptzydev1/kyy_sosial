@@ -28,6 +28,8 @@ class StubWifiLanTransport implements WifiLanTransport {
   Future<void> startDiscovery({
     required String serviceType,
     required int port,
+    String? deviceId,
+    String? deviceName,
   }) async {
     _state = LanTransportState.scanning;
     _events.add(LanPeersUpdated(_peers));
