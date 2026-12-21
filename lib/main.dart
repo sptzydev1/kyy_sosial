@@ -45,8 +45,8 @@ class KyySosialApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF111315);
-    final resolvedTransport = transport ??
-        (kIsWeb ? StubWifiLanTransport() : LocalSendLanTransport());
+    final resolvedTransport =
+        transport ?? (kIsWeb ? StubWifiLanTransport() : LocalSendLanTransport());
 
     final shell = KyyShell(
       transport: resolvedTransport,
