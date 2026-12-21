@@ -10,22 +10,7 @@ class StubWifiLanTransport implements WifiLanTransport {
 
   LanTransportState _state = LanTransportState.idle;
   LocalPeer? _connectedPeer;
-  List<LocalPeer> _peers = const [
-    LocalPeer(
-      id: 'peer-1',
-      name: 'Rara-iPhone',
-      hostIp: '192.168.1.24',
-      signalDbm: -48,
-      state: PeerRequestState.incoming,
-    ),
-    LocalPeer(
-      id: 'peer-2',
-      name: 'Studio-Pad',
-      hostIp: '192.168.1.41',
-      signalDbm: -61,
-      state: PeerRequestState.idle,
-    ),
-  ];
+  List<LocalPeer> _peers = const [];
 
   @override
   LanTransportState get state => _state;
@@ -57,15 +42,6 @@ class StubWifiLanTransport implements WifiLanTransport {
 
   @override
   Future<void> connectToPeer(String peerId) async {
-    LocalPeer? target;
-    for (final p in _peers) {
-      if (p.id == peerId) {
-        target = p;
-        break;
-      }
-    }
-    if (target == null) return;
-
     _peers = _peers
         .map(
           (p) => p.id == peerId
@@ -74,15 +50,6 @@ class StubWifiLanTransport implements WifiLanTransport {
         )
         .toList();
     _events.add(LanPeersUpdated(_peers));
-    _events.add(
-      ConnectionRequestReceived(
-        ConnectionRequest(
-          requestId: 'req-$peerId',
-          peer: target.copyWith(state: PeerRequestState.incoming),
-          isIncoming: true,
-        ),
-      ),
-    );
   }
 
   @override
@@ -149,8 +116,12 @@ class StubMediaPicker implements MediaPickerAdapter {
   Future<String?> pickProfileImagePath() async => '/tmp/kyy_avatar.png';
 
   @override
-  Future<({String path, MessageKind kind})?> pickChatMedia() async =>
-      (path: '/tmp/kyy_clip.mp4', kind: MessageKind.video);
+  Future<({String path, String name, MessageKind kind})?>
+      pickChatFileOrMedia() async => (
+            path: '/tmp/kyy_clip.mp4',
+            name: 'kyy_clip.mp4',
+            kind: MessageKind.video,
+          );
 }
 
 class StubVoiceRecorder implements VoiceRecorderAdapter {
