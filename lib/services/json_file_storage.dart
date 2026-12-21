@@ -66,7 +66,8 @@ class JsonFileStorage implements LocalStorage {
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is! List<dynamic>) return const [];
       return decoded
-          .whereType>()
+          .where((item) => item is Map<String, dynamic>)
+          .cast>()
           .map(ChatMessage.fromJson)
           .toList(growable: false);
     } on FormatException {
@@ -91,7 +92,8 @@ class JsonFileStorage implements LocalStorage {
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is! List<dynamic>) return const [];
       return decoded
-          .whereType>()
+          .where((item) => item is Map<String, dynamic>)
+          .cast>()
           .map(CallLogEntry.fromJson)
           .toList(growable: false);
     } on FormatException {
