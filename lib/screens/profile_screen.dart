@@ -19,50 +19,43 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _bioController;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _bioCtrl;
   String? _avatarLabel;
-  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.profile.displayName);
-    _bioController = TextEditingController(text: widget.profile.bio);
+    _nameCtrl = TextEditingController(text: widget.profile.displayName);
+    _bioCtrl = TextEditingController(text: widget.profile.bio);
     _avatarLabel = widget.profile.avatarLabel;
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _bioController.dispose();
+    _nameCtrl.dispose();
+    _bioCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _pickAvatar() async {
     final path = await widget.mediaPicker.pickProfileImagePath();
-    if (!mounted || path == null || path.isEmpty) return;
-    final label = path.split('/').last.split('.').first.toUpperCase();
-    setState(() => _avatarLabel = label.length > 4 ? label.substring(0, 4) : label);
-  }
-
-  void _removeAvatar() {
-    setState(() => _avatarLabel = null);
+    if (!mounted || path == null) return;
+    setState(() => _avatarLabel = path.split('/').last);
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
+    final name = _nameCtrl.text.trim().isEmpty
+        ? widget.profile.displayName
+        : _nameCtrl.text.trim();
     final updated = widget.profile.copyWith(
-      displayName: _nameController.text.trim().isEmpty
-          ? widget.profile.displayName
-          : _nameController.text.trim(),
-      bio: _bioController.text.trim(),
+      displayName: name,
+      bio: _bioCtrl.text.trim(),
       avatarLabel: _avatarLabel,
       clearAvatar: _avatarLabel == null,
     );
     await widget.onSave(updated);
     if (!mounted) return;
-    setState(() => _saving = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Profil tersimpan.')),
     );
@@ -74,35 +67,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         Center(
-          child: InkWell(
-            onTap: _pickAvatar,
-            customBorder: const CircleBorder(),
-            child: CircleAvatar(
-              radius: 40,
-              child: Text(_avatarLabel ?? 'KYY'),
+          child: CircleAvatar(
+            radius: 36,
+            child: Text(
+              (_nameCtrl.text.isNotEmpty ? _nameCtrl.text[0] : 'K').toUpperCase(),
+              style: const TextStyle(fontSize: 24),
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             OutlinedButton.icon(
               onPressed: _pickAvatar,
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              icon: const Icon(Icons.photo_outlined),
               label: const Text('Ganti Foto'),
             ),
-            TextButton.icon(
-              onPressed: _avatarLabel == null ? null : _removeAvatar,
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text('Hapus Foto'),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => setState(() => _avatarLabel = null),
+              child: const Text('Hapus'),
             ),
           ],
         ),
+        if (_avatarLabel != null)
+          Center(child: Text('Avatar: $_avatarLabel')),
         const SizedBox(height: 16),
         TextField(
-          controller: _nameController,
+          controller: _nameCtrl,
           decoration: const InputDecoration(
             labelText: 'Nama Tampilan',
             border: OutlineInputBorder(),
@@ -110,17 +103,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 12),
         TextField(
-          controller: _bioController,
+          controller: _bioCtrl,
           decoration: const InputDecoration(
-            labelText: 'Bio / Status',
+            labelText: 'Status / Bio',
             border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
-        ),
+        FilledButton(onPressed: _save, child: const Text('Simpan')),
       ],
     );
   }
