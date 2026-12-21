@@ -15,62 +15,120 @@ class ScanScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final peers = controller.peers;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Perangkat LAN Sekitar',
-                style: Theme.of(context).textTheme.titleMedium,
+    final error = controller.lastError;
+
+    return RefreshIndicator(
+      onRefresh: controller.scanPeers,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Perangkat LAN Sekitar',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      controller.isScanning
+                          ? 'Memindai UDP 53317 + subnet LAN...'
+                          : 'Tanpa data dummy • Port 53318',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            FilledButton.tonalIcon(
-              onPressed: controller.isScanning ? null : controller.scanPeers,
-              icon: const Icon(Icons.radar, size: 18),
-              label: Text(controller.isScanning ? 'Scanning...' : 'Scan'),
+              FilledButton.icon(
+                onPressed: controller.isScanning ? null : controller.scanPeers,
+                icon: controller.isScanning
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.radar),
+                label: Text(controller.isScanning ? 'Scanning' : 'Scan'),
+              ),
+            ],
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  error,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                  ),
+                ),
+              ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        if (peers.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text(
-                'Belum ada perangkat terdeteksi. Tekan Scan untuk mencari di Wi-Fi lokal.',
-                textAlign: TextAlign.center,
+          const SizedBox(height: 16),
+          if (peers.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  controller.hasScannedOnce
+                      ? 'Belum ada perangkat terdeteksi. Pastikan kedua perangkat di Wi-Fi/hotspot yang sama dan AP isolation tidak aktif.'
+                      : 'Tekan Scan untuk mencari perangkat KYY-SOSIAL di LAN.',
+                  textAlign: TextAlign.center,
+                ),
               ),
-            ),
-          ),
-        for (final peer in peers) ...[
-          Card(
-            child: ListTile(
-              onTap: peer.state == PeerRequestState.connected
-                  ? onOpenChat
-                  : () => controller.requestConnection(peer.id),
-              leading: const CircleAvatar(child: Icon(Icons.devices)),
-              title: Text(peer.name),
-              subtitle: Text('${peer.hostIp} • ${peer.signalDbm} dBm'),
-              trailing: _buildTrailing(peer),
-            ),
-          ),
-          const SizedBox(height: 8),
+            )
+          else
+            for (final peer in peers)
+              Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: const Icon(Icons.devices),
+                  title: Text(peer.name),
+                  subtitle: Text('${peer.hostIp}:${peer.port} • ${peer.signalDbm} dBm'),
+                  trailing: _buildPeerAction(context, peer),
+                ),
+              ),
         ],
-      ],
+      ),
     );
   }
 
-  Widget _buildTrailing(LocalPeer peer) {
-    return switch (peer.state) {
-      PeerRequestState.connected => TextButton(
+  Widget _buildPeerAction(BuildContext context, LocalPeer peer) {
+    switch (peer.state) {
+      case PeerRequestState.connected:
+        return FilledButton.tonal(
           onPressed: onOpenChat,
           child: const Text('Buka Chat'),
-        ),
-      PeerRequestState.outgoingPending => const Chip(label: Text('Menunggu')),
-      PeerRequestState.incoming => const Chip(label: Text('Masuk')),
-      PeerRequestState.idle => const Icon(Icons.chevron_right),
-    };
+        );
+      case PeerRequestState.outgoingPending:
+        return const Text('Menunggu...');
+      case PeerRequestState.incoming:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: () => controller.declineRequest(peer.id),
+              child: const Text('Tolak'),
+            ),
+            FilledButton(
+              onPressed: () {
+                controller.acceptRequest(peer.id);
+                onOpenChat();
+              },
+              child: const Text('Terima'),
+            ),
+          ],
+        );
+      case PeerRequestState.idle:
+        return FilledButton(
+          onPressed: () => controller.requestConnection(peer.id),
+          child: const Text('Hubungkan'),
+        );
+    }
   }
 }
