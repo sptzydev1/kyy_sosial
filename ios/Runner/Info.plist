@@ -1,0 +1,18 @@
+<key>NSLocalNetworkUsageDescription</key>
+<string>KYY-SOSIAL membutuhkan akses jaringan lokal untuk menemukan dan terhubung ke perangkat lain di Wi-Fi yang sama.</string>
+<key>NSBonjourServices</key>
+<array>
+    <string>_kyysosial._tcp</string>
+</array>
+<key>NSMicrophoneUsageDescription</key>
+<string>KYY-SOSIAL membutuhkan mikrofon untuk voice note dan panggilan suara LAN.</string>
+<key>NSCameraUsageDescription</key>
+<string>KYY-SOSIAL membutuhkan kamera untuk panggilan video LAN.</string>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>KYY-SOSIAL membutuhkan akses media/galeri untuk memilih foto profil dan berkas.</string>
+<key>NSPhotoLibraryAddUsageDescription</key>
+<string>KYY-SOSIAL membutuhkan izin penyimpanan media untuk menyimpan berkas yang diterima.</string>
+<key>UIBackgroundModes</key>
+<array>
+    <string>audio</string>
+</array>
