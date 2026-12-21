@@ -55,6 +55,7 @@ class ChatMessage {
   final String sender;
   final String text;
   final String? attachmentName;
+  final MessageKind kind;
   final bool isOutgoing;
 
   const ChatMessage({
@@ -62,6 +63,7 @@ class ChatMessage {
     required this.sender,
     required this.text,
     this.attachmentName,
+    this.kind = MessageKind.text,
     required this.isOutgoing,
   });
 
@@ -70,15 +72,21 @@ class ChatMessage {
         'sender': sender,
         'text': text,
         'attachmentName': attachmentName,
+        'kind': kind.name,
         'isOutgoing': isOutgoing,
       };
 
   static ChatMessage fromJson(Map<String, dynamic> json) {
+    final kindName = json['kind'] as String? ?? MessageKind.text.name;
     return ChatMessage(
       id: (json['id'] as String?) ?? 'msg-0',
       sender: (json['sender'] as String?) ?? 'Peer',
       text: (json['text'] as String?) ?? '',
       attachmentName: json['attachmentName'] as String?,
+      kind: MessageKind.values.firstWhere(
+        (e) => e.name == kindName,
+        orElse: () => MessageKind.text,
+      ),
       isOutgoing: (json['isOutgoing'] as bool?) ?? false,
     );
   }
