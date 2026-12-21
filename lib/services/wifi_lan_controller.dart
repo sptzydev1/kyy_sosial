@@ -14,6 +14,9 @@ class WifiLanController extends ChangeNotifier {
   StreamSubscription<LanTransportEvent>? _sub;
 
   bool _isScanning = false;
+  bool _hasScannedOnce = false;
+  String _deviceId = 'kyy-device';
+  String _deviceName = 'KYY-Device';
   LocalPeer? _connectedPeer;
   List<LocalPeer> _peers = const [];
   List<ChatMessage> _messages = [];
@@ -24,9 +27,13 @@ class WifiLanController extends ChangeNotifier {
     LocalStorage? storage,
     NotificationBridge? notifications,
     PermissionBridge? permissions,
+    String deviceId = 'kyy-device',
+    String deviceName = 'KYY-Device',
   })  : _storage = storage,
         _notifications = notifications,
-        _permissions = permissions {
+        _permissions = permissions,
+        _deviceId = deviceId,
+        _deviceName = deviceName {
     _peers = _transport.discoveredPeers;
     _connectedPeer = _transport.connectedPeer;
     _sub = _transport.events.listen(_onEvent);
@@ -34,10 +41,19 @@ class WifiLanController extends ChangeNotifier {
   }
 
   bool get isScanning => _isScanning;
+  bool get hasScannedOnce => _hasScannedOnce;
   LocalPeer? get connectedPeer => _connectedPeer;
   List<LocalPeer> get peers => List.unmodifiable(_peers);
   List<ChatMessage> get messages => List.unmodifiable(_messages);
   String? get lastError => _lastError;
+
+  void updateLocalIdentity({
+    required String deviceId,
+    required String deviceName,
+  }) {
+    _deviceId = deviceId;
+    _deviceName = deviceName;
+  }
 
   Future<void> hydrate() async {
     final saved = await _storage?.loadMessages();
@@ -97,13 +113,16 @@ class WifiLanController extends ChangeNotifier {
 
   Future<void> scanPeers() async {
     _isScanning = true;
+    _hasScannedOnce = true;
     _lastError = null;
     notifyListeners();
     try {
       await _permissions?.requestLanPermissions();
       await _transport.startDiscovery(
         serviceType: '_kyysosial._tcp.',
-        port: 45454,
+        port: 53318,
+        deviceId: _deviceId,
+        deviceName: _deviceName,
       );
     } finally {
       _isScanning = false;
