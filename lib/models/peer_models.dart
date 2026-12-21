@@ -16,7 +16,7 @@ class LocalPeer {
     required this.id,
     required this.name,
     required this.hostIp,
-    this.port = 45454,
+    this.port = 53318,
     required this.signalDbm,
     this.state = PeerRequestState.idle,
   });
@@ -210,7 +210,7 @@ class CallLogEntry {
         id: (json['peerId'] as String?) ?? 'peer-0',
         name: (json['peerName'] as String?) ?? 'Peer',
         hostIp: (json['hostIp'] as String?) ?? '',
-        port: (json['port'] as int?) ?? 45454,
+        port: (json['port'] as int?) ?? 53318,
         signalDbm: (json['signalDbm'] as int?) ?? -55,
       ),
       kind: CallKind.values.firstWhere(
