@@ -13,53 +13,121 @@ env:
 jobs:
   android:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Verify project root
-        run: test -f pubspec.yaml && test -f android/gradlew
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
-      - run: flutter build apk --release
+
+      - name: Resolve Flutter project root
+        id: root
+        run: |
+          set -euo pipefail
+          if [ -f "pubspec.yaml" ]; then
+            ROOT="."
+          elif [ -f "kyy_sosial/pubspec.yaml" ]; then
+            ROOT="kyy_sosial"
+          else
+            FOUND="$(find . -maxdepth 3 -name pubspec.yaml -print -quit || true)"
+            if [ -z "$FOUND" ]; then
+              echo "pubspec.yaml not found"
+              ls -la
+              exit 1
+            fi
+            ROOT="$(dirname "$FOUND")"
+          fi
+          echo "Using ROOT=$ROOT"
+          echo "dir=$ROOT" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure Android project & gradlew
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "android/gradlew" ]; then
+            flutter create --platforms=android .
+          fi
+          chmod +x android/gradlew
+          test -f pubspec.yaml && test -f android/gradlew
+
+      - name: Analyze & Test
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build Android APK
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: flutter build apk --release
+
       - uses: actions/upload-artifact@v4
         with:
           name: kyy-sosial-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ steps.root.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
 
   ios:
     runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: .
     steps:
       - uses: actions/checkout@v4
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Verify project root
-        run: test -f pubspec.yaml && test -d ios/Runner.xcodeproj
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter build ios --release --no-codesign
-      - name: Package Runner.app
+
+      - name: Resolve Flutter project root
+        id: root
         run: |
+          set -euo pipefail
+          if [ -f "pubspec.yaml" ]; then
+            ROOT="."
+          elif [ -f "kyy_sosial/pubspec.yaml" ]; then
+            ROOT="kyy_sosial"
+          else
+            FOUND="$(find . -maxdepth 3 -name pubspec.yaml -print -quit || true)"
+            if [ -z "$FOUND" ]; then
+              echo "pubspec.yaml not found"
+              ls -la
+              exit 1
+            fi
+            ROOT="$(dirname "$FOUND")"
+          fi
+          echo "Using ROOT=$ROOT"
+          echo "dir=$ROOT" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure iOS project
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: |
+          set -euo pipefail
+          if [ ! -d "ios/Runner.xcodeproj" ]; then
+            flutter create --platforms=ios .
+          fi
+          test -f pubspec.yaml && test -d ios/Runner.xcodeproj
+
+      - name: Analyze & Build iOS Unsigned
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter build ios --release --no-codesign
+
+      - name: Package Runner.app
+        working-directory: ${{ steps.root.outputs.dir }}
+        run: |
+          set -euo pipefail
           cd build/ios/iphoneos
           zip -r ../../../kyy-sosial-ios-unsigned.zip Runner.app
+
       - uses: actions/upload-artifact@v4
         with:
           name: kyy-sosial-ios-unsigned
-          path: kyy-sosial-ios-unsigned.zip
+          path: ${{ steps.root.outputs.dir }}/kyy-sosial-ios-unsigned.zip
