@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kyy_sosial/models/peer_models.dart';
+import 'package:kyy_sosial/services/color_compat.dart';
 import 'package:kyy_sosial/services/media_and_call_bridge.dart';
 import 'package:kyy_sosial/services/wifi_lan_controller.dart';
 
@@ -281,7 +282,7 @@ class _ObrolanScreenState extends State<ObrolanScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: colorScheme.primary.withValues(alpha: 0.12),
+      color: withAlphaFraction(colorScheme.primary, 0.12),
       child: Row(
         children: [
           Icon(call.kind == CallKind.video ? Icons.videocam : Icons.call),
@@ -290,9 +291,14 @@ class _ObrolanScreenState extends State<ObrolanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(call.peer.name,
-                    style: Theme.of(context).textTheme.labelLarge),
-                Text(statusLabel, style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  call.peer.name,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                Text(
+                  statusLabel,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ],
             ),
           ),
@@ -357,7 +363,8 @@ class _ObrolanScreenState extends State<ObrolanScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         LinearProgressIndicator(
-                            value: isPlaying ? _playProgress : 0),
+                          value: isPlaying ? _playProgress : 0,
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           msg.attachmentName ?? msg.text,
@@ -384,8 +391,11 @@ class _ObrolanScreenState extends State<ObrolanScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.play_circle_fill,
-                          color: Colors.white, size: 44),
+                      child: const Icon(
+                        Icons.play_circle_fill,
+                        color: Colors.white,
+                        size: 44,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -426,15 +436,20 @@ class _ObrolanScreenState extends State<ObrolanScreen> {
               child: _isRecording
                   ? Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.1),
+                        color: withAlphaFraction(Colors.red, 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.fiber_manual_record,
-                              color: Colors.red, size: 16),
+                          const Icon(
+                            Icons.fiber_manual_record,
+                            color: Colors.red,
+                            size: 16,
+                          ),
                           const SizedBox(width: 8),
                           Text('Merekam ${_formatDuration(_recordDuration)}'),
                         ],
