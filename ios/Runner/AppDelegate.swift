@@ -8,6 +8,7 @@ import UIKit
     private var browser: NWBrowser?
     private var listener: NWListener?
     private var peersById: [String: [String: Any]] = [:]
+    private var localDeviceId: String = ""
     private var localDeviceName: String = "KYY-iOS"
 
     override func application(
@@ -29,6 +30,7 @@ import UIKit
                     let rawType = (args?["serviceType"] as? String) ?? "_kyysosial._tcp."
                     let serviceType = rawType.trimmingCharacters(in: CharacterSet(charactersIn: "."))
                     let port = (args?["port"] as? Int) ?? 45454
+                    self.localDeviceId = (args?["deviceId"] as? String) ?? ""
                     self.localDeviceName = (args?["deviceName"] as? String) ?? "KYY-iOS"
                     self.startAdvertise(serviceType: serviceType, port: port)
                     self.startBrowser(serviceType: serviceType)
@@ -58,7 +60,9 @@ import UIKit
         params.includePeerToPeer = true
 
         guard let nwListener = try? NWListener(using: params, on: nwPort) else { return }
-        nwListener.service = NWListener.Service(name: localDeviceName, type: serviceType)
+        let suffix = String(localDeviceId.prefix(6))
+        let advertisedName = suffix.isEmpty ? localDeviceName : "\(localDeviceName)-\(suffix)"
+        nwListener.service = NWListener.Service(name: advertisedName, type: serviceType)
         nwListener.newConnectionHandler = { conn in
             conn.cancel()
         }
@@ -75,9 +79,11 @@ import UIKit
         let nwBrowser = NWBrowser(for: descriptor, using: params)
         nwBrowser.browseResultsChangedHandler = { [weak self] results, _ in
             guard let self = self else { return }
+            let suffix = String(self.localDeviceId.prefix(6))
+            let selfServiceName = suffix.isEmpty ? self.localDeviceName : "\(self.localDeviceName)-\(suffix)"
             for result in results {
                 guard case let .service(name, _, _, _) = result.endpoint else { continue }
-                if name == self.localDeviceName { continue }
+                if name == self.localDeviceName || name == selfServiceName { continue }
                 let id = "bonjour-\(name)"
                 self.resolveEndpoint(id: id, name: name, endpoint: result.endpoint)
             }
@@ -120,7 +126,7 @@ import UIKit
         browser = nil
         listener?.cancel()
         listener = nil
-        peersById.clear()
+        peersById.removeAll()
         DispatchQueue.main.async {
             self.eventSink?([])
         }
