@@ -29,7 +29,7 @@ class WebRtcLanCallAdapter implements LanCallAdapter {
     if (_pc != null) return;
 
     final pc = await createPeerConnection({
-      'iceServers': >[], // LAN-only tanpa STUN/TURN
+      'iceServers': >[],
     });
 
     _localStream = await navigator.mediaDevices.getUserMedia({
@@ -106,7 +106,9 @@ class WebRtcLanCallAdapter implements LanCallAdapter {
     _callTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final active = _current;
       if (active == null || active.phase != CallPhase.active) return;
-      _current = active.copyWith(elapsed: active.elapsed + const Duration(seconds: 1));
+      _current = active.copyWith(
+        elapsed: active.elapsed + const Duration(seconds: 1),
+      );
       _controller.add(_current);
     });
   }
@@ -181,7 +183,8 @@ class WebRtcLanCallAdapter implements LanCallAdapter {
     _callTimer?.cancel();
     _remoteDescriptionSet = false;
     _pendingCandidates.clear();
-    for (final track in _localStream?.getTracks() ?? const <MediaStreamTrack>[]) {
+    for (final track
+        in _localStream?.getTracks() ?? const <MediaStreamTrack>[]) {
       await track.stop();
     }
     await _localStream?.dispose();
@@ -197,7 +200,8 @@ class WebRtcLanCallAdapter implements LanCallAdapter {
     final current = _current;
     if (current == null) return;
     final nextMuted = !current.muted;
-    for (final track in _localStream?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
+    for (final track
+        in _localStream?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
       track.enabled = !nextMuted;
     }
     _current = current.copyWith(muted: nextMuted);
