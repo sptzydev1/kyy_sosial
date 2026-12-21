@@ -3,19 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kyy_sosial/main.dart';
 
 void main() {
-  testWidgets('Scan -> popup Terima -> Obrolan -> Profile simpan',
+  testWidgets('Scan kosong -> klik Scan -> Obrolan terkunci -> Profile simpan',
       (WidgetTester tester) async {
     await tester.pumpWidget(const KyySosialApp());
 
-    expect(find.text('Rara-iPhone'), findsOneWidget);
+    expect(find.text('Scan'), findsOneWidget);
+    expect(find.text('Obrolan terkunci. Scan di Wi-Fi yang sama lalu Terima permintaan lawan.'), findsNothing);
 
-    await tester.tap(find.text('Rara-iPhone'));
+    await tester.tap(find.text('Scan').first);
     await tester.pumpAndSettle();
-    expect(find.text('Permintaan Koneksi LAN'), findsOneWidget);
 
-    await tester.tap(find.text('Terima'));
+    await tester.tap(find.text('Obrolan'));
     await tester.pumpAndSettle();
-    expect(find.text('Rara-iPhone'), findsWidgets);
+    expect(
+      find.text('Obrolan terkunci. Scan di Wi-Fi yang sama lalu Terima permintaan lawan.'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Profile').last);
     await tester.pumpAndSettle();
